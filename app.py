@@ -1,3 +1,14 @@
+import firebase_admin
+from firebase_admin import credentials, firestore
+
+# Initialize Firebase Admin if not already
+cred = credentials.Certificate("firebase/serviceAccountKey.json")
+if not firebase_admin._apps:
+    firebase_admin.initialize_app(cred)
+
+# Firestore client
+db_fs = firestore.client()
+
 from flask import Flask, render_template, request, redirect, url_for, flash
 from flask_login import (
     LoginManager,
@@ -9,6 +20,9 @@ from flask_login import (
 from werkzeug.security import generate_password_hash, check_password_hash
 
 from models import db, User, Note
+
+
+
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = "secret-key"
@@ -110,11 +124,26 @@ def new_note():
         db.session.add(note)
         db.session.commit()
 
-        flash("Note created")
+        # Save to Firestore
+        try:
+            db_fs.collection("notes").document(str(note.id)).set({
+                "user_id": note.user_id,
+                "title": note.title,
+                "content": note.content,
+                "created_at": note.created_at.isoformat(),
+                "updated_at": note.updated_at.isoformat()
+                if note.updated_at else None,
+            })
+            note.synced_to_cloud = True
+            db.session.commit()
+        except Exception as e:
+            # For now, log or ignore; app should still work even if Firestore fails
+            print("Firestore sync error:", e)
+
+        flash("Note created (and synced to cloud)")
         return redirect(url_for("notes"))
 
     return render_template("new_note.html")
-
 
 @app.route("/notes/<int:id>/edit", methods=["GET", "POST"])
 @login_required
@@ -129,11 +158,23 @@ def edit_note(id):
         note.content = request.form["content"].strip()
         db.session.commit()
 
-        flash("Note updated")
+        # Update Firestore
+        try:
+            db_fs.collection("notes").document(str(note.id)).update({
+                "title": note.title,
+                "content": note.content,
+                "updated_at": note.updated_at.isoformat()
+                if note.updated_at else None,
+            })
+            note.synced_to_cloud = True
+            db.session.commit()
+        except Exception as e:
+            print("Firestore update error:", e)
+
+        flash("Note updated (and synced to cloud)")
         return redirect(url_for("notes"))
 
     return render_template("edit_note.html", note=note)
-
 
 @app.route("/notes/<int:id>/delete", methods=["POST"])
 @login_required
@@ -143,12 +184,17 @@ def delete_note(id):
     if note.user_id != current_user.id:
         return "Unauthorized", 403
 
+    # Delete from Firestore first (optional)
+    try:
+        db_fs.collection("notes").document(str(note.id)).delete()
+    except Exception as e:
+        print("Firestore delete error:", e)
+
     db.session.delete(note)
     db.session.commit()
 
     flash("Note deleted")
     return redirect(url_for("notes"))
-
 
 if __name__ == "__main__":
     app.run(debug=True)

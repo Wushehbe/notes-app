@@ -1,5 +1,13 @@
-firebase/serviceAccountKey.json
-instance/*.db
+# Python
 __pycache__/
+*.pyc
+
+# Virtual env
 venv/
-.env
+
+# SQLite DB
+instance/
+*.db
+
+# Firebase secret
+firebase/serviceAccountKey.json
