@@ -1,15 +1,24 @@
-{% extends 'base.html' %}
+{% extends "base.html" %}
 
 {% block content %}
+<div class="card">
+    <h1>Edit Note</h1>
 
-<h2>Edit Note</h2>
+    <form method="post">
+        <div class="form-group">
+            <label for="title">Title</label>
+            <input id="title" name="title" type="text" value="{{ note.title }}" required>
+        </div>
 
-<form method="POST">
-    <input type="text" name="title" value="{{ note.title }}" required>
-    <br><br>
-    <textarea name="content" rows="10" cols="50">{{ note.content }}</textarea>
-    <br><br>
-    <button type="submit">Update</button>
-</form>
+        <div class="form-group">
+            <label for="content">Content</label>
+            <textarea id="content" name="content" rows="6">{{ note.content }}</textarea>
+        </div>
 
+        <button class="button" type="submit">Update</button>
+        <p class="link">
+            <a href="{{ url_for('notes') }}">Back to notes</a>
+        </p>
+    </form>
+</div>
 {% endblock %}
